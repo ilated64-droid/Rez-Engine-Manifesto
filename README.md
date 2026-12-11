@@ -100,3 +100,18 @@ Integration with the Manifesto:
 
 Result: 
 A self-sustaining cycle where the machine's own noise (waste energy) is recycled to power its own low-level operations and data decryption. This creates a zero-waste architecture that is perfect for remote servers and low-end edge devices.
+
+11. Ambient RF & Air Energy Harvesting (Micro-Gain Integration)
+
+Concept: Capturing stray electromagnetic energy (radio frequencies, Wi-Fi, 4G/5G signals) and ambient static electricity from the air to provide micro-gains in power for edge devices.
+
+Mechanics: 
+Using microscopic rectennas (rectifying antennas), the system captures ambient electromagnetic waves traveling through the air. These waves are converted into small amounts of DC power (microwatts to milliwatts). While this does not replace primary power sources, it provides a continuous "trickle charge."
+
+Integration with the Manifesto:
+
+· Compounding Micro-Gains: Even a fraction of a percent of energy saved/gained extends the operational life of low-end devices (4 GB RAM smartphones) significantly over time.
+· Entropy Source: The fluctuating nature of ambient RF signals provides perfect natural "noise" and entropy for our Stochastic Resonance model (Section 9), triggering data decryption without consuming primary battery power.
+
+Result: 
+A hyper-efficient system that scavenges energy from its environment (air, sound, heat). By combining all three (RF, Acoustic, Thermal), we create a net-positive energy loop for standby modes, ensuring AI runs offline on edge devices for significantly longer periods.
