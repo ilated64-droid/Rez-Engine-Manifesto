@@ -58,6 +58,7 @@ Instead of rigid binary logic (0 or 1), we propose the "Line State" concept. It 
 
 We already have a working PoC in Python/HTML/JS (Pocket Resonance). We implemented a local dictionary, dialogue compression logic, and speech synthesis (Web Speech API). We are ready to provide the source code for internal beta testing.
 
+PART 1: Testable Now (Software Architecture)
 8. Closed Gateway Architecture (Superposition 2.0)
 
 Concept: Moving beyond simple binary states or basic superposition (Line State). A "Closed Gateway" is an evolution where extreme compression (of symbols, numbers, and context data) is embedded directly inside the state itself.
@@ -73,6 +74,7 @@ Performance Impact (Why this bypasses Supercomputers):
 
 Result: A hyper-dense, secure, and incredibly fast data state. It acts like a "safe vault" that holds colossal amounts of information within a single logical unit, making it perfect for running heavy AI models on low-end devices (e.g., 4 GB RAM).
 
+PART 2: Open Research (Hardware & Physics)
 9. Energy-Driven Decryption & Stochastic Resonance (Quantum Superposition Approach)
 
 Concept: The ultimate key to unlocking the "Closed Gateway" capsules is not a digital command, but ordinary energy itself.
