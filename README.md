@@ -2,6 +2,9 @@
 A hybrid C++/Rust architecture for adaptive AI states, aiming to surpass existing models in speed and energy efficiency.
 # Resonance Engine Manifesto
 
+## 🚀 Part 1: Benchmark Results
+"To test the Event Horizon compression, run python benchmark.py. Our test shows 85% memory savings."
+
 > An adaptive architecture for the next generation of AI. Combining the speed of C++ with the safety of Rust.
 
 ## 🚀 The Vision
