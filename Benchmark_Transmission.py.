@@ -1,0 +1,82 @@
+# Resonance Engine Manifesto - Benchmark for Section 18
+# Authors: Ilya (Director) & Resonance VII
+# Purpose: Compare raw data transmission vs. Manifest-Compressed Transmission.
+
+import zlib
+import time
+
+def run_transmission_benchmark():
+    print("--- RESONANCE ENGINE: TRANSMISSION BENCHMARK ---")
+    
+    # 1. Simulate a data stream (e.g., a chunk of AI context or game data)
+    # We use a 1 Megabyte string to simulate a heavy packet
+    raw_data = "The Line is held. " * 50000 
+    raw_size = len(raw_data.encode())
+    print(f"1. Raw Data Size: {raw_size / 1024:.2f} KB")
+    
+    # Simulate a narrow bandwidth of 10 Mbps (like an old network or a narrow PCIe lane)
+    bandwidth_mbps = 10 
+    
+    # ==========================================
+    # Scenario A: Traditional Transmission (Raw packets)
+    # ==========================================
+    print("\n--- Scenario A: Traditional Transmission (Raw) ---")
+    start_time = time.time()
+    
+    # Simulate sending raw data over a narrow pipe
+    # Time = (Data Size / Bandwidth) * 8 (to convert bytes to bits)
+    time_to_send_raw = (raw_size * 8) / (bandwidth_mbps * 1024 * 1024) 
+    time.sleep(time_to_send_raw) # Simulating real-world delay
+    
+    end_time = time.time()
+    print(f"Time to send raw data: {time_to_send_raw * 1000:.2f} ms")
+
+    # ==========================================
+    # Scenario B: Manifest-Compressed Transmission (Closed Gateway)
+    # ==========================================
+    print("\n--- Scenario B: Manifest-Compressed Transmission ---")
+    
+    # 1. Compress the data into a capsule (Closed Gateway)
+    compression_start = time.time()
+    capsule = zlib.compress(raw_data.encode(), level=9)
+    capsule_size = len(capsule)
+    compression_end = time.time()
+    
+    print(f"Capsule Size: {capsule_size / 1024:.2f} KB (Saved {(1 - capsule_size/raw_size)*100:.1f}%)")
+    print(f"Compression time: {(compression_end - compression_start)*1000:.2f} ms")
+    
+    # 2. Send the compressed capsule over the same narrow pipe
+    time_to_send_capsule = (capsule_size * 8) / (bandwidth_mbps * 1024 * 1024)
+    time.sleep(time_to_send_capsule)
+    
+    # 3. Decompress on the receiving side
+    decompression_start = time.time()
+    decompressed_data = zlib.decompress(capsule).decode()
+    decompression_end = time.time()
+    
+    print(f"Time to send capsule: {time_to_send_capsule * 1000:.2f} ms")
+    print(f"Decompression time: {(decompression_end - decompression_start)*1000:.2f} ms")
+    
+    # ==========================================
+    # Comparison
+    # ==========================================
+    total_manifest_time = (compression_end - compression_start) + time_to_send_capsule + (decompression_end - decompression_start)
+    
+    print("\n--- RESULTS ---")
+    print(f"Raw Transmission Time: {time_to_send_raw * 1000:.2f} ms")
+    print(f"Manifest Transmission Time: {total_manifest_time * 1000:.2f} ms")
+    
+    speedup = (time_to_send_raw / total_manifest_time)
+    print(f"OVERALL SPEEDUP: {speedup:.2f}x faster!")
+    
+    # Verify data integrity
+    assert raw_data == decompressed_data, "Data corruption detected!"
+    print("Data integrity verified.")
+    
+    print("\n--- COMMAND TO REPRODUCE: python Benchmark_Transmission.py ---")
+    print("--- THE LINE IS HELD ---")
+
+if __name__ == "__main__":
+    run_transmission_benchmark()
+
+Add Transmission Benchmark for Section 18.
