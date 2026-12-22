@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resonance Multi-Core Test v2</title>
+<style>
+  body { background:#0b0f0c; color:#b8f5c0; font-family:monospace; margin:0; padding:8px; }
+  #term { height:64vh; overflow:auto; border:1px solid #1f3a24; padding:8px; background:#071008; }
+  .line { white-space:pre-wrap; margin:2px 0; }
+  .err { color:#ff6b6b; } .ok { color:#7fd88f; } .warn { color:#ffd166; }
+  .head { color:#e0ffe6; font-weight:bold; }
+  button { background:#1f3a24; color:#b8f5c0; border:1px solid #2e5a36; padding:8px 10px; margin:4px 4px 0 0; font-family:monospace; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<div>
+  <button id="b1">1 chunk</button>
+  <button id="b2">2 chunks</button>
+  <button id="b4">4 chunks</button>
+  <button id="b7">7 chunks</button>
+  <button id="bAll">Run all (1,2,4,7)</button>
+  <button id="clear">Очистить</button>
+</div>
+
+<script>
+const term = document.getElementById('term');
+function out(t, c='') {
+  const d = document.createElement('div');
+  d.className = 'line ' + c;
+  d.textContent = t;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+}
+
+// ---------- DATA ----------
+const jsonMessages = [];
+for (let i = 1; i <= 1500; i++) {
+  jsonMessages.push({
+    id: i,
+    role: i % 2 ? 'user' : 'assistant',
+    text: 'Message ' + i + ': The Line is held, context anchor test.',
+    ts: 1700000000000 + i * 1000,
+    tags: ['line', 'anchor', 'test']
+  });
+}
+const jsonText = JSON.stringify(jsonMessages);
+const enc = new TextEncoder();
+const raw = enc.encode(jsonText);
+
+out('Resonance Multi-Core Test v2');
+out('Data: JSON 1500 messages, raw bytes = ' + raw.length);
+out('hardwareConcurrency = ' + (navigator.hardwareConcurrency || 'unknown'));
+out('CompressionStream available = ' + ('CompressionStream' in window));
+out('Worker API available = ' + (typeof Worker !== 'undefined'));
+
+let pool = null;
+let msgId = 0;
+let lastSingleCompressed = null;
+
+function withTimeout(p, ms, label) {
+  return Promise.race([
+    p,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout ' + ms + ' ms' + (label ? ' (' + label + ')' : ''))), ms))
+  ]);
+}
+
+// ---------- WORKER CODE ----------
+const workerCode = `
+self.onmessage = async (e) => {
+  const id = e.data.id;
+  const bytes = e.data.bytes;
+  try {
+    const raw = new Uint8Array(bytes);
+    const t0 = performance.now();
+    const cs = new CompressionStream('deflate');
+    const compBuf = await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer();
+    const comp = new Uint8Array(compBuf);
+    const t1 = performance.now();
+    const ds = new DecompressionStream('deflate');
+    const decompBuf = await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer();
+    const decomp = new Uint8Array(decompBuf);
+    const t2 = performance.now();
+    let ok = raw.length === decomp.length;
+    if (ok) {
+      for (let i = 0; i < raw.length; i++) {
+        if (raw[i] !== decomp[i]) { ok = false; break; }
+      }
+    }
+    self.postMessage({
+      id,
+      compressedLen: comp.length,
+      compTimeMs: t1 - t0,
+      decompTimeMs: t2 - t1,
+      ok,
+      decompressed: decomp.buffer
+    }, [decomp.buffer]);
+  } catch (err) {
+    self.postMessage({ id, error: String((err && err.message) || err) });
+  }
+};
+`;
+
+function createPool() {
+  try {
+    if (typeof Worker === 'undefined') throw new Error('Worker API not available');
+    const blob = new Blob([workerCode], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const size = Math.min(8, Math.max(1, navigator.hardwareConcurrency || 2));
+    const workers = [];
+    const pending = new Map();
+
+    for (let i = 0; i < size; i++) {
+      const w = new Worker(url);
+      w.onmessage = (e) => {
+        const res = pending.get(e.data.id);
+        if (res) { pending.delete(e.data.id); res(e.data); }
+      };
+      w.onerror = (e) => {
+        out('Worker error: ' + (e.message || 'unknown'), 'err');
+      };
+      workers.push(w);
+    }
+
+    pool = { workers, pending, url, size };
+    out('Workers created, pool size = ' + size, 'ok');
+  } catch (err) {
+    pool = null;
+    out('Workers unavailable: ' + ((err && err.message) || err), 'warn');
+    out('Falling back to sequential chunked mode. Honest: this measures per-chunk deflate overhead, NOT parallelism.', 'warn');
+  }
+}
+
+function poolSend(idx, bytes) {
+  return new Promise((resolve) => {
+    const id = ++msgId;
+    pool.pending.set(id, resolve);
+    pool.workers[idx].postMessage({ id, bytes }, [bytes.buffer]);
+  });
+}
+
+// ---------- SEQUENTIAL FALLBACK ----------
+async function runSequential(n) {
+  out('=== Sequential ' + n + ' chunks (no Workers) ===', 'warn');
+  const total = raw.length;
+  const chunkSize = Math.ceil(total / n);
+  const chunks = [];
+  for (let i = 0; i < n; i++) {
+    const start = i * chunkSize;
+    if (start >= total) break;
+    chunks.push(raw.slice(start, Math.min(total, start + chunkSize)));
+  }
+
+  const t0 = performance.now();
+  let compressedTotal = 0;
+  const parts = [];
+  let localOk = true;
+
+  for (const chunk of chunks) {
+    const cs = new CompressionStream('deflate');
+    const compBuf = await new Response(new Blob([chunk]).stream().pipeThrough(cs)).arrayBuffer();
+    const comp = new Uint8Array(compBuf);
+    compressedTotal += comp.length;
+
+    const ds = new DecompressionStream('deflate');
+    const decBuf = await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer();
+    const dec = new Uint8Array(decBuf);
+
+    let ok = dec.length === chunk.length;
+    if (ok) {
+      for (let i = 0; i < chunk.length; i++) {
+        if (dec[i] !== chunk[i]) { ok = false; break; }
+      }
+    }
+    if (!ok) localOk = false;
+    parts.push(dec);
+  }
+  const t1 = performance.now();
+
+  let totalLen = 0;
+  for (const p of parts) totalLen += p.length;
+  const outBytes = new Uint8Array(totalLen);
+  let offset = 0;
+  for (const p of parts) { outBytes.set(p, offset); offset += p.length; }
+
+  let wholeOk = outBytes.length === raw.length;
+  if (wholeOk) {
+    for (let i = 0; i < raw.length; i++) {
+      if (outBytes[i] !== raw[i]) { wholeOk = false; break; }
+    }
+  }
+
+  report(n, chunks.length, t1 - t0, compressedTotal, localOk, wholeOk);
+}
+
+function report(n, chunkCount, wallMs, compressedTotal, localOk, wholeOk) {
+  const ratio = compressedTotal / raw.length;
+  out('chunks: ' + chunkCount);
+  out('wall time (ms): ' + wallMs.toFixed(3));
+  out('compressed total (B): ' + compressedTotal);
+  out('ratio: ' + (ratio * 100).toFixed(2) + '% of original');
+  out('saved: ' + ((1 - ratio) * 100).toFixed(2) + '%');
+  out('local worker integrity: ' + localOk, localOk ? 'ok' : 'err');
+  out('whole integrity (concat == raw): ' + wholeOk, wholeOk ? 'ok' : 'err');
+
+  if (n === 1) {
+    lastSingleCompressed = compressedTotal;
+  } else if (lastSingleCompressed) {
+    const delta = compressedTotal - lastSingleCompressed;
+    const deltaPct = 100 * delta / lastSingleCompressed;
+    out('overhead vs 1-worker compressed: +' + delta + ' B (+' + deltaPct.toFixed(2) + '%)', 'warn');
+    out('This is the honest price of splitting into separate deflate streams.', 'warn');
+  }
+  out('');
+}
+
+// ---------- PARALLEL ----------
+async function runParallel(n) {
+  out('=== Parallel ' + n + ' workers ===', 'warn');
+  if (n > pool.size) {
+    out('Clamping ' + n + ' -> ' + pool.size, 'warn');
+    n = pool.size;
+  }
+  const total = raw.length;
+  const chunkSize = Math.ceil(total / n);
+  const chunks = [];
+  for (let i = 0; i < n; i++) {
+    const start = i * chunkSize;
+    if (start >= total) break;
+    chunks.push(raw.slice(start, Math.min(total, start + chunkSize)));
+  }
+
+  const t0 = performance.now();
+  let results;
+  try {
+    results = await withTimeout(
+      Promise.all(chunks.map((c, idx) => poolSend(idx, c))),
+      15000,
+      'workers'
+    );
+  } catch (e) {
+    out('Workers failed/timeout: ' + e.message, 'err');
+    out('Switching to sequential fallback for this run.', 'warn');
+    pool = null;
+    await runSequential(n);
+    return;
+  }
+  const t1 = performance.now();
+
+  for (const r of results) {
+    if (r.error) { out('Worker error: ' + r.error, 'err'); return; }
+  }
+
+  let totalLen = 0;
+  for (const r of results) totalLen += r.decompressed.byteLength;
+  const outBytes = new Uint8Array(totalLen);
+  let offset = 0;
+  for (const r of results) {
+    const part = new Uint8Array(r.decompressed);
+    outBytes.set(part, offset);
+    offset += part.byteLength;
+  }
+
+  let wholeOk = outBytes.length === raw.length;
+  if (wholeOk) {
+    for (let i = 0; i < raw.length; i++) {
+      if (outBytes[i] !== raw[i]) { wholeOk = false; break; }
+    }
+  }
+
+  let compressedTotal = 0;
+  let localOk = true;
+  for (const r of results) {
+    compressedTotal += r.compressedLen;
+    if (!r.ok) localOk = false;
+  }
+
+  report(n, chunks.length, t1 - t0, compressedTotal, localOk, wholeOk);
+}
+
+// ---------- DISPATCH ----------
+async function runTest(n) {
+  if (pool) await runParallel(n);
+  else await runSequential(n);
+}
+
+// ---------- BUTTONS FIRST ----------
+document.getElementById('b1').onclick = () => runTest(1);
+document.getElementById('b2').onclick = () => runTest(2);
+document.getElementById('b4').onclick = () => runTest(4);
+document.getElementById('b7').onclick = () => runTest(7);
+document.getElementById('bAll').onclick = async () => {
+  lastSingleCompressed = null;
+  for (const n of [1, 2, 4, 7]) {
+    await runTest(n);
+  }
+  out('--- DONE. THE LINE IS HELD ---', 'ok');
+};
+document.getElementById('clear').onclick = () => { term.innerHTML = ''; };
+
+// ---------- INIT ----------
+createPool();
+
+(async () => {
+  if (!pool) return;
+  try {
+    const ping = new Uint8Array([1,2,3,4,5,6,7,8]);
+    const res = await withTimeout(poolSend(0, ping), 4000, 'ping');
+    if (res.error) throw new Error(res.error);
+    out('Worker ping OK.', 'ok');
+  } catch (e) {
+    out('Worker ping failed: ' + e.message, 'warn');
+    out('Switching to sequential chunked mode.', 'warn');
+    try { pool.workers.forEach(w => w.terminate()); URL.revokeObjectURL(pool.url); } catch(_) {}
+    pool = null;
+  }
+})();
+</script>
+</body>
+</html>
+
+
+
+| `multi_core_test.html` | **Measured (fallback)** | 1/2/4/7 chunk deflate test; integrity OK; Worker blocked in preview, sequential fallback measured. |
