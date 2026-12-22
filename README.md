@@ -193,3 +193,24 @@ Open-source for educational and research testing. Community baseline, not an off
 | `README.md` | — | Separates measured results from projections. |
 
 > Old files are kept for history and reproducibility. They are not deleted. Open Research files are conceptual and not measured.
+
+
+## 🧵 Multi-Core / Sharding Test (Measured, sequential fallback)
+
+File: `multi_core_test.html`
+
+Test data: JSON 1500 messages (~210 KB).
+Note: in the preview WebView, `Worker` was unavailable, so the test ran in **sequential chunked fallback** (no true parallelism). Integrity was checked byte-for-byte.
+
+| Mode | Wall time | Compressed | Saved | Overhead vs 1 chunk | Integrity |
+|---|---:|---:|---:|---:|---|
+| 1 chunk | 22.1 ms | 13,120 B | 93.75% | — | OK |
+| 2 chunks | 25.1 ms | 13,145 B | 93.74% | +25 B (+0.19%) | OK |
+| 4 chunks | 43.4 ms | 13,210 B | 93.71% | +90 B (+0.69%) | OK |
+| 7 chunks | 42.1 ms | 13,576 B | 93.54% | +456 B (+3.48%) | OK |
+
+**Honest conclusions:**
+- Context is **not lost** when splitting: concatenated decompressed chunks matched raw bytes (`Integrity OK`).
+- Splitting into separate deflate streams costs compression: +0.19% (2), +0.69% (4), +3.48% (7).
+- True parallel speedup was **not measured** in preview because `Worker` is blocked by the sandbox. To measure parallelism, open the file in Chrome or an APK/WebView with Workers enabled.
+- The 2000×2000 Gaussian system remains the memory/time stress case; 10000×10000 is refused by the memory guard (WebView/RAM limit).
