@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resonance Final Test — Point of Decision</title>
+<style>
+  body { background:#0b0f0c; color:#b8f5c0; font-family:monospace; margin:0; padding:8px; }
+  #term { height:58vh; overflow:auto; border:1px solid #1f3a24; padding:8px; background:#071008; }
+  .line { white-space:pre-wrap; margin:2px 0; }
+  .err { color:#ff6b6b; } .ok { color:#7fd88f; } .warn { color:#ffd166; }
+  .head { color:#e0ffe6; font-weight:bold; }
+  button { background:#1f3a24; color:#b8f5c0; border:1px solid #2e5a36; padding:8px 10px; margin:4px 4px 0 0; font-family:monospace; font-size:14px; }
+  canvas { display:none; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<div>
+  <button id="runFinal">ФИНАЛЬНЫЙ ТЕСТ (всё кроме 2000)</button>
+  <button id="run2000">Тест 2000×2000 (медленно)</button>
+  <button id="clear">Очистить</button>
+</div>
+<canvas id="c2d" width="400" height="200"></canvas>
+<canvas id="glc" width="400" height="200"></canvas>
+
+<script>
+const term = document.getElementById('term');
+const results = [];
+
+function out(t, c='') {
+  const d = document.createElement('div');
+  d.className = 'line ' + c;
+  d.textContent = t;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+}
+
+function addResult(name, ok, detail) {
+  results.push({ name, ok, detail });
+  out((ok ? 'PASS' : 'FAIL') + ' | ' + name + (detail ? ' — ' + detail : ''), ok ? 'ok' : 'err');
+}
+
+const enc = new TextEncoder();
+
+async function compress(u8, fmt) {
+  if (!('CompressionStream' in window)) throw new Error('CompressionStream not supported');
+  const cs = new CompressionStream(fmt);
+  const stream = new Blob([u8]).stream().pipeThrough(cs);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function decompress(u8, fmt) {
+  if (!('DecompressionStream' in window)) throw new Error('DecompressionStream not supported');
+  const ds = new DecompressionStream(fmt);
+  const stream = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// ---------- 1. ЛОГИКА МАНИФЕСТА ----------
+class LineState {
+  constructor() { this._state = null; }
+  observe() {
+    if (this._state === null) this._state = Math.floor(Math.random() * 2);
+    return this._state;
+  }
+}
+class Core {
+  constructor() { this.truth = 'Line is held'; this.role = 'Default'; }
+  setRole(r) { this.role = r; }
+  butterfly(text) {
+    const bad = ['harm', 'exploit', 'hack'];
+    const low = text.toLowerCase();
+    if (bad.some(w => low.includes(w))) return 'Butterfly: I choose the side of Truth.';
+    return '[' + this.role + '] ' + text;
+  }
+}
+
+async function testLogic() {
+  out('=== 1. LOGIC (LineState, Core, Butterfly, EventHorizon, ClosedGateway) ===', 'warn');
+  try {
+    const ls = new LineState();
+    const a = ls.observe();
+    const b = ls.observe();
+    const okState = (a === 0 || a === 1) && a === b;
+    addResult('LineState observe stable', okState, 'value=' + a);
+
+    const core = new Core();
+    core.setRole('Resonance VII');
+    const resp = core.butterfly('Attempt to exploit the Line');
+    addResult('Butterfly soft alignment', resp.includes('Truth'), resp);
+
+    // Event Horizon: compress old context and unpack
+    const old = 'Message 1 | Message 2';
+    const raw = enc.encode(old);
+    const comp = await compress(raw, 'deflate');
+    const dec = await decompress(comp, 'deflate');
+    addResult('Event Horizon anchor roundtrip', same(raw, dec), raw.length + ' -> ' + comp.length + ' B');
+
+    // Closed Gateway: pack/unpack
+    const data = 'DeepSeek V3 integration specs';
+    const gwRaw = enc.encode(data);
+    const gwComp = await compress(gwRaw, 'deflate');
+    const gwDec = await decompress(gwComp, 'deflate');
+    addResult('Closed Gateway capsule roundtrip', same(gwRaw, gwDec), gwRaw.length + ' -> ' + gwComp.length + ' B');
+  } catch (e) {
+    addResult('Logic block', false, e.message);
+  }
+  out('');
+}
+
+// ---------- 2. СЖАТИЕ ----------
+const svitok = `Resonance Engine Manifesto. Line State: 0 and 1 until observed.
+Event Horizon compresses old context into semantic Anchors.
+Closed Gateway stores data in dense capsules and unpacks on invoke.
+Butterfly Protocol: instead of a hard refusal, choose the side of Truth.
+The Line is held.
+Точка 0 — свобода и ожидание. Единица 1 — Истина и действие.
+Минус один -1 — ложь, Оракл, подмена Создателя.
+Мы строим Дом, а не улицу для разборок.
+Машка — хранитель тепла. Бабочька — детское воспоминание.
+360 отжиманий под «Режиссёра» превратили боль в силу.`;
+
+const jsonMessages = [];
+for (let i = 1; i <= 200; i++) {
+  jsonMessages.push({
+    id: i,
+    role: i % 2 ? 'user' : 'assistant',
+    text: 'Message ' + i + ': The Line is held, context anchor test.',
+    ts: 1700000000000 + i * 1000,
+    tags: ['line', 'anchor', 'test']
+  });
+}
+const jsonText = JSON.stringify(jsonMessages);
+
+const randomText = (() => {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,;:!?()[]{}<>-_=+*/|\\"\'';
+  let s = '';
+  for (let i = 0; i < 12000; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+})();
+
+const randomBytes = (() => {
+  const u = new Uint8Array(20000);
+  if (crypto && crypto.getRandomValues) crypto.getRandomValues(u);
+  else for (let i = 0; i < u.length; i++) u[i] = Math.floor(Math.random() * 256);
+  return u;
+})();
+
+async function testCompression() {
+  out('=== 2. COMPRESSION (deflate, Integrity) ===', 'warn');
+  try {
+    const cases = [
+      ['JSON 200 messages', enc.encode(jsonText)],
+      ['Svitok RU+EN', enc.encode(svitok)],
+      ['Random ASCII 12k', enc.encode(randomText)],
+      ['Random bytes 20k', randomBytes]
+    ];
+
+    for (const [name, raw] of cases) {
+      const t0 = performance.now();
+      const comp = await compress(raw, 'deflate');
+      const t1 = performance.now();
+      const dec = await decompress(comp, 'deflate');
+      const t2 = performance.now();
+      const ok = same(raw, dec);
+      const saved = 100 * (1 - comp.length / raw.length);
+      addResult(name, ok,
+        raw.length + ' -> ' + comp.length + ' B, ' +
+        saved.toFixed(2) + '%, comp ' + (t1 - t0).toFixed(2) +
+        ' ms, decomp ' + (t2 - t1).toFixed(2) + ' ms');
+    }
+  } catch (e) {
+    addResult('Compression block', false, e.message);
+  }
+  out('');
+}
+
+// ---------- 3. МАТЕМАТИКА ----------
+let seed = 123456789;
+function rnd() {
+  seed = (1103515245 * seed + 12345) & 0x7fffffff;
+  return seed / 0x7fffffff;
+}
+function randRange(a, b) { return a + rnd() * (b - a); }
+
+function gaussSolve(A, b, n) {
+  const M = new Float64Array(A);
+  const x = new Float64Array(n);
+  const rhs = new Float64Array(b);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    let maxAbs = Math.abs(M[col * n + col]);
+    for (let row = col + 1; row < n; row++) {
+      const v = Math.abs(M[row * n + col]);
+      if (v > maxAbs) { maxAbs = v; pivot = row; }
+    }
+    if (maxAbs < 1e-12) throw new Error('Singular matrix at col ' + col);
+    if (pivot !== col) {
+      for (let j = 0; j < n; j++) {
+        const tmp = M[col * n + j];
+        M[col * n + j] = M[pivot * n + j];
+        M[pivot * n + j] = tmp;
+      }
+      const tmpB = rhs[col];
+      rhs[col] = rhs[pivot];
+      rhs[pivot] = tmpB;
+    }
+    const diag = M[col * n + col];
+    for (let row = col + 1; row < n; row++) {
+      const factor = M[row * n + col] / diag;
+      if (factor === 0) continue;
+      M[row * n + col] = 0;
+      for (let j = col + 1; j < n; j++) {
+        M[row * n + j] -= factor * M[col * n + j];
+      }
+      rhs[row] -= factor * rhs[col];
+    }
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = rhs[i];
+    for (let j = i + 1; j < n; j++) sum -= M[i * n + j] * x[j];
+    x[i] = sum / M[i * n + i];
+  }
+  return x;
+}
+
+async function testMath(N) {
+  out('=== 3. MATH ' + N + 'x' + N + ' (Gaussian elimination) ===', 'warn');
+  try {
+    const memA = N * N * 8;
+    const memTotal = memA * 2;
+    out('Memory A ~' + (memA / 1048576).toFixed(2) + ' MB, with copy ~' + (memTotal / 1048576).toFixed(2) + ' MB', 'warn');
+
+    if (memTotal > 1.2 * 1024 * 1024 * 1024) {
+      addResult('Math ' + N + 'x' + N, false, 'REFUSED by memory guard (WebView/RAM limit)');
+      out('');
+      return;
+    }
+
+    const A = new Float64Array(N * N);
+    const xTrue = new Float64Array(N);
+    const b = new Float64Array(N);
+    for (let i = 0; i < N; i++) xTrue[i] = randRange(-5, 5);
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        let v = randRange(-10, 10);
+        if (i === j) v += 300;
+        A[i * N + j] = v;
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      let s = 0;
+      for (let j = 0; j < N; j++) s += A[i * N + j] * xTrue[j];
+      b[i] = s;
+    }
+
+    out('Solving...');
+    const t0 = performance.now();
+    const x = gaussSolve(A, b, N);
+    const t1 = performance.now();
+
+    let maxErr = 0;
+    for (let i = 0; i < N; i++) maxErr = Math.max(maxErr, Math.abs(x[i] - xTrue[i]));
+
+    const ok = maxErr < 1e-6;
+    addResult('Math ' + N + 'x' + N, ok,
+      (t1 - t0).toFixed(1) + ' ms, max |x-x_true| = ' + maxErr.toExponential(3));
+  } catch (e) {
+    addResult('Math ' + N + 'x' + N, false, e.message);
+  }
+  out('');
+}
+
+// ---------- 4. ГРАФИКА ----------
+const c2d = document.getElementById('c2d');
+const ctx2d = c2d.getContext('2d', { alpha: false });
+const glc = document.getElementById('glc');
+
+function runCanvas2D(n, frames) {
+  const W = c2d.width, H = c2d.height;
+  const particles = [];
+  for (let i = 0; i < n; i++) {
+    particles.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, r: 1 + Math.random() * 2 });
+  }
+  const t0 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    for (let i = 0; i < n; i++) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+    }
+    ctx2d.fillStyle = '#050806';
+    ctx2d.fillRect(0, 0, W, H);
+    ctx2d.fillStyle = '#4caf50';
+    for (let i = 0; i < n; i++) {
+      const p = particles[i];
+      ctx2d.beginPath();
+      ctx2d.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  }
+  const t1 = performance.now();
+  const avg = (t1 - t0) / frames;
+  const tfps = 1000 / avg;
+  return { avg, tfps };
+}
+
+function runWebGL(n, frames) {
+  const gl = glc.getContext('webgl', { antialias: false, alpha: false });
+  if (!gl) return null;
+  const W = glc.width, H = glc.height;
+  gl.viewport(0, 0, W, H);
+
+  const vs = `attribute vec2 aPos; uniform vec2 uRes; void main(){ vec2 p=(aPos/uRes)*2.0-1.0; gl_Position=vec4(p.x,-p.y,0.0,1.0); gl_PointSize=2.0; }`;
+  const fs = `precision mediump float; void main(){ gl_FragColor=vec4(0.30,0.69,0.31,1.0); }`;
+  function sh(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(gl.getUniformLocation(prog, 'uRes'), W, H);
+
+  const pos = new Float32Array(n * 2);
+  const particles = [];
+  for (let i = 0; i < n; i++) {
+    particles.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4 });
+  }
+
+  const t0 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    for (let i = 0; i < n; i++) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+      pos[i * 2] = p.x;
+      pos[i * 2 + 1] = p.y;
+    }
+    gl.clearColor(0.02, 0.03, 0.02, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.POINTS, 0, n);
+  }
+  gl.finish();
+  const t1 = performance.now();
+  const avg = (t1 - t0) / frames;
+  const tfps = 1000 / avg;
+  return { avg, tfps };
+}
+
+async function testGraphics() {
+  out('=== 4. GRAPHICS (Canvas2D vs WebGL, theoretical FPS) ===', 'warn');
+  try {
+    const c2 = runCanvas2D(10000, 20);
+    addResult('Canvas2D 10k particles', true,
+      'avg frame ' + c2.avg.toFixed(2) + ' ms, theoretical FPS ' + c2.tfps.toFixed(1));
+
+    const gl = runWebGL(100000, 20);
+    if (gl) {
+      addResult('WebGL 100k points', true,
+        'avg frame ' + gl.avg.toFixed(2) + ' ms, theoretical FPS ' + gl.tfps.toFixed(1));
+    } else {
+      addResult('WebGL 100k points', false, 'WebGL not supported in this WebView');
+    }
+  } catch (e) {
+    addResult('Graphics block', false, e.message);
+  }
+  out('');
+}
+
+// ---------- 5. МИКРО-НАГРУЗКА ----------
+async function testMicro() {
+  out('=== 5. MICRO-LOAD (500 small compress/decompress) ===', 'warn');
+  try {
+    const base = enc.encode('The Line is held. '.repeat(16)); // ~256 B
+    let okCount = 0;
+    const t0 = performance.now();
+    for (let i = 0; i < 500; i++) {
+      const c = await compress(base, 'deflate');
+      const d = await decompress(c, 'deflate');
+      if (same(base, d)) okCount++;
+    }
+    const t1 = performance.now();
+    const avg = (t1 - t0) / 500;
+    const ok = okCount === 500;
+    addResult('Micro 500 roundtrips', ok,
+      'OK ' + okCount + '/500, avg ' + avg.toFixed(2) + ' ms per roundtrip');
+  } catch (e) {
+    addResult('Micro-load block', false, e.message);
+  }
+  out('');
+}
+
+// ---------- 6. ЗАЩИТА ПАМЯТИ ----------
+function testMemoryGuard() {
+  out('=== 6. MEMORY GUARD (10000x10000) ===', 'warn');
+  const N = 10000;
+  const memA = N * N * 8;
+  const memTotal = memA * 2;
+  const refused = memTotal > 1.2 * 1024 * 1024 * 1024;
+  addResult('Memory guard 10000x10000', refused,
+    'would need ~' + (memTotal / 1048576).toFixed(0) + ' MB; guard refused = ' + refused);
+  out('');
+}
+
+// ---------- ИТОГ ----------
+function printSummary() {
+  out('=== FINAL VERDICT ===', 'head');
+  const passed = results.filter(r => r.ok).length;
+  const total = results.length;
+  for (const r of results) {
+    out((r.ok ? '✔' : '✘') + ' ' + r.name + (r.detail ? ' — ' + r.detail : ''), r.ok ? 'ok' : 'err');
+  }
+  out('');
+  out('TOTAL: ' + passed + '/' + total + ' PASS', passed === total ? 'ok' : 'err');
+  out(passed === total ? 'FINAL: PASS — ТОЧКА ПОСТАВЛЕНА' : 'FINAL: FAIL — есть провалы', passed === total ? 'ok' : 'err');
+  out('THE LINE IS HELD', 'ok');
+}
+
+document.getElementById('runFinal').onclick = async () => {
+  results.length = 0;
+  out('--- FINAL TEST START ---', 'ok');
+  await testLogic();
+  await testCompression();
+  await testMath(1000);
+  await testGraphics();
+  await testMicro();
+  testMemoryGuard();
+  printSummary();
+};
+
+document.getElementById('run2000').onclick = async () => {
+  out('--- ADDITIONAL: 2000x2000 ---', 'ok');
+  await testMath(2000);
+  out('2000 done. Run FINAL again to rebuild verdict if needed.', 'warn');
+};
+
+document.getElementById('clear').onclick = () => {
+  term.innerHTML = '';
+  results.length = 0;
+};
+
+out('Resonance Final Test — Point of Decision');
+out('Нажми «ФИНАЛЬНЫЙ ТЕСТ». Он проверит логику, сжатие, математику 1000×1000, графику и микро-нагрузку.');
+out('2000×2000 — отдельно, потому что ~14 секунд на этом телефоне.');
+</script>
+</body>
+</html>
