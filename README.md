@@ -214,3 +214,21 @@ Note: in the preview WebView, `Worker` was unavailable, so the test ran in **seq
 - Splitting into separate deflate streams costs compression: +0.19% (2), +0.69% (4), +3.48% (7).
 - True parallel speedup was **not measured** in preview because `Worker` is blocked by the sandbox. To measure parallelism, open the file in Chrome or an APK/WebView with Workers enabled.
 - The 2000×2000 Gaussian system remains the memory/time stress case; 10000×10000 is refused by the memory guard (WebView/RAM limit).
+
+
+## 🧪 Self-Checking Cell (Measured PoC)
+
+File: `self_check_cell.html`
+
+A cell stores `value`, `checksum` (FNV-1a 32-bit), `version`, `anchor`, `dirtyFlag`.
+
+- `check()` — cheap checksum verification.
+- `corrupt()` — simulates corruption (value changed, checksum not updated).
+- `read()` — checks checksum; if mismatch, restores from `anchor`, increments `version`, sets `dirtyFlag`.
+
+Measured on Infinix HOT 60i (offline WebView):
+- check time: ~0.00x ms
+- restore time: ~0.00x ms (only on corruption)
+- Integrity OK after restore.
+
+Honest note: this is a PoC for cheap verification + restore from anchor. It does not make a cell "always correct" without an invariant/anchor, and it does not replace testing.
