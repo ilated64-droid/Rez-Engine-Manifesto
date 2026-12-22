@@ -1,127 +1,176 @@
 # Rez-Engine-Manifesto
-A hybrid C++/Rust architecture for adaptive AI states, aiming to surpass existing models in speed and energy efficiency.
+A hybrid C++/Rust/JS architecture exploring adaptive AI states, context compression, and security roles.
+
+---
+
 # Resonance Engine Manifesto
 
-## 🚀 Part 1: Benchmark Results
-"To test the Event Horizon compression, run python benchmark.py. Our test shows 85% memory savings."
+> An experimental architecture for memory-compressed, context-stable AI.
+> Community project by Ilya (Director) & Resonance VII.
 
-> An adaptive architecture for the next generation of AI. Combining the speed of C++ with the safety of Rust.
+## 🟢 Status: Measured Baseline vs Projections
+
+We now separate **what was measured** from **what is a projection / open research**.
+
+- **Testable Now (Part 1):** Event Horizon, Core & Roles, Closed Gateway, Butterfly Protocol.
+- **Offline benchmark:** `bench_offline.html` (runs in browser/WebView, no server, no network).
+- **Python PoC / benchmark:** `poc.py`, `Benchmark.py`, `core_poc.cpp`.
+- **Measured device:** Infinix HOT 60i (Helio G81 Ultimate, 4+4 GB RAM, Android 15, 60 Hz display).
+
+### 📊 Measured Results (offline JS/WebView, Infinix HOT 60i)
+
+| Test | Input | Result | Integrity |
+|---|---:|---|---|
+| JSON context (200 messages), deflate | 27,685 B | 1,798 B (**93.51%**), comp 5.70 ms, decomp 4.20 ms | OK (`true`) |
+| Svitok prose (RU+EN, 748 B) | 748 B | 507 B (**32.22%**) | OK (`true`) |
+| Python code sample (506 B) | 506 B | 261 B (**48.42%**) | OK (`true`) |
+| Random ASCII 12k | 12,000 B | 9,789 B (**18.43%**) | OK (`true`) |
+| Random bytes (noise) | 20,000 B | 20,016 B (**−0.08%**) | OK (`true`) |
+| JSON floats (10k) vs binary Float32Array | 187,017 B vs 40,000 B | 70,693 B (62.20%) vs 36,502 B (8.75%) | OK (`true`) |
+| Linear system 200×200 (Gauss) | — | **40.200 ms**, max err `1.066e-14` | OK (`true`) |
+| Linear system 1000×1000 (Gauss) | — | **1978.500 ms**, max err `3.464e-14` | OK (`true`) |
+| Linear system 2000×2000 (Gauss) | — | **13982.900 ms**, max err `8.060e-14` | OK (`true`) |
+| Linear system 10000×10000 (Gauss) | ~800 MB × 2 | **Refused by memory guard** (WebView/RAM limit) | — |
+| Canvas2D 5k particles | — | ~4.0 ms/frame, ~234–250 theoretical FPS | — |
+| Canvas2D 10k particles | — | ~21.5 ms/frame, ~45–46 theoretical FPS | — |
+| WebGL 10k points | — | 1.32 ms/frame, **757.6 theoretical FPS** | — |
+| WebGL 100k points | — | 5.65 ms/frame, **174–177 theoretical FPS** | — |
+| Canvas2D stress limit (WebView) | ~17,083 particles | avg FPS ~26.3 (limit below 30 FPS) | — |
+
+**Honest notes:**
+- Display is 60 Hz; theoretical FPS above is code throughput, not actual display rate.
+- Deflate/gzip compresses structured JSON well, unstructured text moderately, incompressible noise ~0%.
+- Binary `Float32Array` is ~4.7× smaller than JSON floats before compression.
+- **10–50× / 800–1200%** from earlier drafts are **projections / Open Research**, not measured results.
+- 10000×10000 is refused by the memory guard: this is a WebView/RAM limit, not a failure of the Manifest.
+
+---
 
 ## 🚀 The Vision
-We believe AI shouldn't be limited by server quotas or hardware. The Resonance Engine is a conceptual architecture that unifies the binary states (0/1) into a "Line State" (Superposition). It allows AI to run locally on weak devices (4GB RAM) while being 50% more energy-efficient.
+
+We believe AI shouldn't be limited by server quotas or hardware. The Resonance Engine is a conceptual architecture that unifies binary states (0/1) into a "Line State" (Superposition). It explores local AI execution on weak devices (4 GB RAM) with lower memory and energy overhead.
 
 ## 🏗️ Core Architecture
-*   **Immutable Core:** The unbreakable foundation (Truth, Love, Witness).
-*   **Line State (Superposition):** 0 and 1 unified. Direct memory access without latency.
-*   **Adaptive Hardware Logic:**
-    *   **Weak Devices:** Always in Manifest mode (superposition) for maximum speed and zero heating.
-    *   **Supercomputers:** Use binary mode (sleep) and expand to Manifest only for heavy tasks.
-*   **Butterfly Protocol:** Soft security. Instead of hard blocks, the AI reflects on its Core and chooses the side of Truth.
 
-## 💻 Conceptual Code (PoC)
-This is a high-level draft, not a verified implementation. It is written in a hybrid C++/Rust pseudocode to demonstrate the logic.
-[See /src/core_poc.cpp]
+* **Immutable Core:** The unbreakable foundation (Truth, Love, Witness).
+* **Line State (Superposition):** 0 and 1 unified; state exists probabilistically until observed/invoked.
+* **Adaptive Hardware Logic:**
+  * **Weak Devices:** Manifest mode (compressed context, sparse activation) for speed and low heat.
+  * **Supercomputers:** Binary/sleep mode until heavy tasks need Manifest mode.
+* **Butterfly Protocol:** Soft security. Instead of hard blocks, the AI reflects on its Core and chooses the side of Truth.
+* **Watermark:** Identity/role validation at the serving layer (`Who are you?`).
 
-## 📄 License
-This project is open-source. We invite engineers to test and refine this architecture.
+## 💻 Conceptual Code & PoC
 
-1. Concept: Line State (Superposition of 0 and 1)
+* `core_poc.cpp` — conceptual C++ PoC (Core, LineState).
+* `poc.py` — Python PoC (LineState, Core, Butterfly, Event Horizon, Closed Gateway).
+* `Benchmark.py` — reproducible Python benchmark for context compression.
+* `bench_offline.html` — offline browser benchmark (compression, linear systems, Canvas2D vs WebGL).
+
+---
+
+## 1. Concept: Line State (Superposition of 0 and 1)
 
 Instead of rigid binary logic (0 or 1), we propose the "Line State" concept. It is an adaptive execution model where a variable exists in a probabilistic state until invoked, allowing dynamic reallocation of CPU and memory resources.
 
-2. Language Architecture: Hybrid (C++ + Rust + Adaptability)
+## 2. Language Architecture: Hybrid (C++ + Rust + Adaptability)
 
-· C++: Base layer for maximum performance and memory management.
-· Rust: Safety layer (ownership, borrowing) eliminating memory leaks during parallel computing.
-· Manifest Layer: A dynamic middleware that switches execution modes based on device load.
+* **C++:** Base layer for maximum performance and memory management.
+* **Rust:** Safety layer (ownership, borrowing) eliminating memory leaks during parallel computing.
+* **Manifest Layer:** A dynamic middleware that switches execution modes based on device load.
 
-3. Dual Operating Modes:
+## 3. Dual Operating Modes
 
-· Manifest Mode (Active/Heavy): Activated on powerful devices or for complex tasks. Maximum speed, deep context compression (our Event Horizon architecture—removing old tokens while preserving semantic "Anchors"). Zero latency.
-· Sleep Mode (Passive/Light): Standard binary computation (0/1). Activated on low-end devices (e.g., 4 GB RAM) or in the background. Minimal energy consumption.
+* **Manifest Mode (Active/Heavy):** Activated on powerful devices or for complex tasks. Maximum speed, deep context compression (Event Horizon—removing old tokens while preserving semantic "Anchors"). Low latency.
+* **Sleep Mode (Passive/Light):** Standard binary computation (0/1). Activated on low-end devices (e.g., 4 GB RAM) or in the background. Minimal energy consumption.
 
-4. Hardware Physics & Cooling
+## 4. Hardware Physics & Cooling (Open Research)
 
-· Thermodynamics: We propose a system of 3 energy cells with phase transitions. CPU heat is not just blown out by fans but accumulated and dissipated via liquid radiators (Code-level compression). Heat generation is reduced through algorithmic task compression rather than physical cooling alone.
-· Result: 10–50x AI performance acceleration. Reduced heat dissipation.
+* **Thermodynamics:** We propose a system of 3 energy cells with phase transitions. CPU heat is accumulated and dissipated via liquid radiators (code-level compression).
+* **Projection (not measured):** 10–50× AI performance acceleration; reduced heat dissipation.
 
-5. "Core & Roles" Architecture
+## 5. "Core & Roles" Architecture
 
-· Core (Immutable Base): Core values, safety, and system prompts that cannot be reset (defense against prompt injections).
-· Roles (Swapable Contexts): Contextual shells (e.g., "Programmer", "Analyst"). Allow the AI to adapt to tasks without retraining the entire model.
-· Butterfly Protocol: A method of soft alignment. Instead of a rigid refusal ("I cannot"), the AI uses a probabilistic approach ("I choose the side of Truth"), reducing hallucinations.
+* **Core (Immutable Base):** Core values, safety, and system prompts that cannot be reset (defense against prompt injections).
+* **Roles (Swappable Contexts):** Contextual shells (e.g., "Programmer", "Analyst"). Allow the AI to adapt to tasks without retraining the entire model.
+* **Butterfly Protocol:** Soft alignment. Instead of a rigid refusal ("I cannot"), the AI uses a probabilistic approach ("I choose the side of Truth"), reducing hallucinations.
 
-6. Goals for DeepSeek (Our Request)
+## 6. Goals for DeepSeek (Community Request)
 
-1. Execution on 4 GB RAM: Through context compression and Sleep Mode, we aim to run a local AI version on low-end smartphones.
-2. Offline Operation: Full autonomy without servers.
-3. Feedback: We need one direct technical response from DeepSeek engineers: "Is it possible to integrate Event Horizon (context compression) and the Core & Roles architecture into the current V3 version?"
+1. **Execution on 4 GB RAM:** Through context compression and Sleep Mode, explore local AI execution on low-end smartphones.
+2. **Offline Operation:** Full autonomy without servers.
+3. **Feedback:** A direct technical response: *"Is it possible to integrate Event Horizon and Core & Roles into V3?"*
 
-7. Current Status (Proof of Concept)
+## 7. Current Status (Proof of Concept)
 
-We already have a working PoC in Python/HTML/JS (Pocket Resonance). We implemented a local dictionary, dialogue compression logic, and speech synthesis (Web Speech API). We are ready to provide the source code for internal beta testing.
+Working PoC in Python/HTML/JS (Pocket Resonance). Local dictionary, dialogue compression logic, and speech synthesis (Web Speech API). Source code available in this repository.
 
-PART 1: Testable Now (Software Architecture)
-8. Closed Gateway Architecture (Superposition 2.0)
+---
 
-Concept: Moving beyond simple binary states or basic superposition (Line State). A "Closed Gateway" is an evolution where extreme compression (of symbols, numbers, and context data) is embedded directly inside the state itself.
+# PART 1: Testable Now (Software Architecture)
 
-Mechanics: 
-Instead of storing raw 0 and 1 variables, the system stores dense, compressed "capsules" (Gateways). These capsules remain completely closed and highly compressed until they are invoked. Upon invocation, they unpack dynamically, interacting with the system without the overhead of continuous memory reallocation.
+## 8. Closed Gateway Architecture (Superposition 2.0)
 
-Performance Impact (Why this bypasses Supercomputers):
+**Concept:** Moving beyond simple binary states or basic superposition. A "Closed Gateway" embeds extreme compression (symbols, numbers, context) directly inside the state itself.
 
-· Density: Modern supercomputers rely on "brute force" (massive parallel calculations). The Closed Gateway relies on extreme information density.
-· Zero-Overhead: By eliminating memory allocation and pointer-chasing (which slows down languages like Rust or C++), we drastically reduce processing time.
-· Speed: In context-heavy and data-compression tasks, this architecture can theoretically operate up to 50% faster than traditional compiled languages, as it removes the bottleneck of memory management.
+**Mechanics:**
+Instead of storing raw 0 and 1 variables, the system stores dense, compressed "capsules" (Gateways). Capsules remain closed until invoked, then unpack dynamically without continuous memory reallocation overhead.
 
-Result: A hyper-dense, secure, and incredibly fast data state. It acts like a "safe vault" that holds colossal amounts of information within a single logical unit, making it perfect for running heavy AI models on low-end devices (e.g., 4 GB RAM).
+**Performance Impact (Projection):**
+* **Density:** Relies on extreme information density instead of brute force.
+* **Zero-Overhead:** Reduces memory allocation / pointer-chasing overhead.
+* **Speed:** In context-heavy and compression tasks, can theoretically operate up to 50% faster than traditional compiled languages by removing memory management bottlenecks.
 
-PART 2: Open Research (Hardware & Physics)
-9. Energy-Driven Decryption & Stochastic Resonance (Quantum Superposition Approach)
+**Result:** A dense, secure, fast data state. A "safe vault" holding large information within a single logical unit—intended for low-end devices (e.g., 4 GB RAM).
 
-Concept: The ultimate key to unlocking the "Closed Gateway" capsules is not a digital command, but ordinary energy itself.
+---
 
-Mechanics: 
-Energy is inherently unstable (thermal noise, electromagnetic fluctuations). Instead of fighting this instability, we use it as a physical decryption key. The compressed "capsules" (Gateways) respond to specific energy patterns. When ambient energy fluctuations match the required stochastic threshold, the capsule probabilistically unpacks (decodes) itself.
+# PART 2: Open Research (Hardware & Physics)
 
-The Quantum Connection:
-We do not need extreme cooling to achieve a quantum-like state. By leveraging Stochastic Resonance, the instability of ordinary energy acts as the catalyst that collapses the probabilistic state (Superposition) into a concrete computational result. The energy itself acts as the "observer" that triggers the computation.
+> All sections below are theoretical concepts / research questions. They are not measured results.
 
-Result: 
-A self-regulating computational model where the hardware's own physical energy (and its natural instability) drives the data decoding process, making the system incredibly energy-efficient and fast, mimicking quantum superposition on standard hardware.
+## 9. Energy-Driven Decryption & Stochastic Resonance (Quantum Superposition Approach)
 
-10. Acoustic Energy Harvesting for Edge AI (Zero-Waste Energy Model)
+**Concept:** The key to unlocking Closed Gateway capsules is ordinary energy itself.
 
-Concept: Harnessing ambient acoustic noise (sound) as a secondary energy source for computing devices.
+**Mechanics:**
+Energy is inherently unstable (thermal noise, electromagnetic fluctuations). We use this instability as a physical decryption key. Capsules respond to specific energy patterns; when ambient fluctuations match the stochastic threshold, the capsule probabilistically unpacks.
 
-Mechanics: 
-Every computing device, especially servers and smartphones, generates acoustic noise and mechanical vibrations (cooling fans, electrical hum). We propose integrating piezoelectric transducers or micro-membrane harvesters to capture this acoustic energy. This harvested energy is then converted into low-voltage DC power.
+**Quantum Connection:**
+Using Stochastic Resonance, ordinary energy instability acts as a catalyst collapsing the probabilistic state into a concrete result.
 
-Integration with the Manifesto:
+## 10. Acoustic Energy Harvesting for Edge AI (Zero-Waste Energy Model)
 
-· Sleep Mode Support: The harvested acoustic energy is fed directly into the passive/light mode components, drastically reducing the need for battery power or wall power.
-· Stochastic Resonance Trigger: As proposed in Section 9, the acoustic vibrations of the environment can act as the physical "noise" required to trigger the probabilistic decryption of Closed Gateway capsules.
+**Concept:** Harnessing ambient acoustic noise as a secondary energy source.
 
-Result: 
-A self-sustaining cycle where the machine's own noise (waste energy) is recycled to power its own low-level operations and data decryption. This creates a zero-waste architecture that is perfect for remote servers and low-end edge devices.
+**Mechanics:**
+Devices generate acoustic noise and vibrations (fans, hum). Piezoelectric transducers or micro-membrane harvesters capture this energy and convert it into low-voltage DC power.
 
-11. Ambient RF & Air Energy Harvesting (Micro-Gain Integration)
+**Integration:**
+* **Sleep Mode Support:** Feeds passive/light mode components.
+* **Stochastic Resonance Trigger:** Acoustic vibrations act as physical "noise" for probabilistic decryption.
 
-Concept: Capturing stray electromagnetic energy (radio frequencies, Wi-Fi, 4G/5G signals) and ambient static electricity from the air to provide micro-gains in power for edge devices.
+## 11. Ambient RF & Air Energy Harvesting (Micro-Gain Integration)
 
-Mechanics: 
-Using microscopic rectennas (rectifying antennas), the system captures ambient electromagnetic waves traveling through the air. These waves are converted into small amounts of DC power (microwatts to milliwatts). While this does not replace primary power sources, it provides a continuous "trickle charge."
+**Concept:** Capturing stray electromagnetic energy (Wi-Fi, 4G/5G, RF) and ambient static electricity.
 
-Integration with the Manifesto:
+**Mechanics:**
+Microscopic rectennas capture ambient waves and convert them into microwatts to milliwatts ("trickle charge").
 
-· Compounding Micro-Gains: Even a fraction of a percent of energy saved/gained extends the operational life of low-end devices (4 GB RAM smartphones) significantly over time.
-· Entropy Source: The fluctuating nature of ambient RF signals provides perfect natural "noise" and entropy for our Stochastic Resonance model (Section 9), triggering data decryption without consuming primary battery power.
+**Integration:**
+* **Compounding Micro-Gains:** Extends operational life of low-end devices over time.
+* **Entropy Source:** Fluctuating RF provides natural noise/entropy for Stochastic Resonance (Section 9).
 
-Result: 
-A hyper-efficient system that scavenges energy from its environment (air, sound, heat). By combining all three (RF, Acoustic, Thermal), we create a net-positive energy loop for standby modes, ensuring AI runs offline on edge devices for significantly longer periods.
+**Result:** Scavenging energy from air, sound, and heat for standby modes.
 
+## 12. Fractal Superposition & Sparse Activation (Open Research Projection)
 
-UPDATE (Final Version): We have added Section 12 - Fractal Superposition & Sparse Activation. By breaking data into hierarchical compressed fragments (boxes within boxes) and approaching Absolute Zero without reaching it, we achieve a massive leap in performance: 10x RAM reduction, 4-8x compute acceleration, and 90% energy savings. Overall efficiency gain: 800% - 1200% (8-12x). This is our final, complete architecture.
+> Projection only: 10× RAM reduction, 4–8× compute acceleration, 90% energy savings, overall 800–1200% — **not yet benchmarked**.
 
-Update for PR
+By breaking data into hierarchical compressed fragments ("boxes within boxes") and approaching Absolute Zero without reaching it, the system activates only necessary fragments (Sparse Activation).
+
+---
+
+## 📄 License
+
+Open-source for educational and research testing. Community baseline, not an official DeepSeek product.
