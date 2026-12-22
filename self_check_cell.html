@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resonance Self-Checking Cell</title>
+<style>
+  body { background:#0b0f0c; color:#b8f5c0; font-family:monospace; margin:0; padding:8px; }
+  #term { height:64vh; overflow:auto; border:1px solid #1f3a24; padding:8px; background:#071008; }
+  .line { white-space:pre-wrap; margin:2px 0; }
+  .err { color:#ff6b6b; } .ok { color:#7fd88f; } .warn { color:#ffd166; }
+  button { background:#1f3a24; color:#b8f5c0; border:1px solid #2e5a36; padding:8px 10px; margin:4px 4px 0 0; font-family:monospace; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<div>
+  <button id="bCreate">Создать ячейку</button>
+  <button id="bRead">Прочитать (проверка)</button>
+  <button id="bCorrupt">Испортить значение</button>
+  <button id="bReadAfter">Прочитать после порчи</button>
+  <button id="bAll">Run all</button>
+  <button id="clear">Очистить</button>
+</div>
+
+<script>
+const term = document.getElementById('term');
+function out(t, c='') {
+  const d = document.createElement('div');
+  d.className = 'line ' + c;
+  d.textContent = t;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+}
+
+// --- Простой хеш (FNV-1a 32-bit) для checksum ---
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = (h * 0x01000193) >>> 0;
+  }
+  return ('00000000' + h.toString(16)).slice(-8);
+}
+
+// --- Self-Checking Cell ---
+class SelfCheckingCell {
+  constructor(anchorValue) {
+    this.anchor = String(anchorValue);
+    this.value = this.anchor;
+    this.version = 1;
+    this.checksum = fnv1a(this.value);
+    this.dirtyFlag = false;
+    this.lastCheckMs = 0;
+    this.lastRestoreMs = 0;
+  }
+
+  _checksumOf(v) {
+    return fnv1a(String(v));
+  }
+
+  // Быстрая проверка
+  check() {
+    const t0 = performance.now();
+    const ok = this._checksumOf(this.value) === this.checksum;
+    const t1 = performance.now();
+    this.lastCheckMs = t1 - t0;
+    return ok;
+  }
+
+  // Восстановление из якоря
+  restore() {
+    const t0 = performance.now();
+    this.value = this.anchor;
+    this.checksum = this._checksumOf(this.value);
+    this.version++;
+    this.dirtyFlag = true;
+    const t1 = performance.now();
+    this.lastRestoreMs = t1 - t0;
+  }
+
+  // Чтение с проверкой и авто-восстановлением
+  read() {
+    const ok = this.check();
+    if (!ok) {
+      this.restore();
+      return { value: this.value, restored: true, ok: true };
+    }
+    return { value: this.value, restored: false, ok: true };
+  }
+
+  // Искусственная порча
+  corrupt(newValue) {
+    this.value = String(newValue);
+    // checksum НЕ обновляем — это и есть порча
+  }
+}
+
+let cell = null;
+
+function createCell() {
+  cell = new SelfCheckingCell('The Line is held');
+  out('Cell created:', 'ok');
+  out('  value: ' + cell.value);
+  out('  checksum: ' + cell.checksum);
+  out('  version: ' + cell.version);
+  out('');
+}
+
+function readCell(label) {
+  if (!cell) { out('Сначала создай ячейку.', 'err'); return; }
+  out('--- ' + label + ' ---', 'warn');
+  const beforeVersion = cell.version;
+  const beforeValue = cell.value;
+  const beforeChecksum = cell.checksum;
+
+  const t0 = performance.now();
+  const res = cell.read();
+  const t1 = performance.now();
+
+  out('value before: ' + beforeValue);
+  out('checksum before: ' + beforeChecksum);
+  out('value after: ' + res.value);
+  out('checksum after: ' + cell.checksum);
+  out('version before: ' + beforeVersion + ' -> after: ' + cell.version);
+  out('restored: ' + res.restored, res.restored ? 'warn' : 'ok');
+  out('check time (ms): ' + cell.lastCheckMs.toFixed(4));
+  if (res.restored) out('restore time (ms): ' + cell.lastRestoreMs.toFixed(4));
+  out('total read time (ms): ' + (t1 - t0).toFixed(4));
+  out('');
+}
+
+function corruptCell() {
+  if (!cell) { out('Сначала создай ячейку.', 'err'); return; }
+  cell.corrupt('CORRUPTED VALUE');
+  out('Cell corrupted. value = ' + cell.value + ', checksum still = ' + cell.checksum, 'warn');
+  out('');
+}
+
+document.getElementById('bCreate').onclick = createCell;
+document.getElementById('bRead').onclick = () => readCell('Read (before corruption)');
+document.getElementById('bCorrupt').onclick = corruptCell;
+document.getElementById('bReadAfter').onclick = () => readCell('Read after corruption');
+document.getElementById('bAll').onclick = () => {
+  out('=== SELF-CHECKING CELL: RUN ALL ===', 'ok');
+  createCell();
+  readCell('Read #1 (clean)');
+  corruptCell();
+  readCell('Read #2 (after corruption)');
+  readCell('Read #3 (should be clean again)');
+  out('--- DONE. THE LINE IS HELD ---', 'ok');
+};
+document.getElementById('clear').onclick = () => { term.innerHTML = ''; };
+
+out('Resonance Self-Checking Cell');
+out('Нажми Run all: создать, прочитать, испортить, прочитать снова.');
+out('Идея: дешёвый checksum + восстановление из якоря только при ошибке.');
+</script>
+</body>
+</html>
