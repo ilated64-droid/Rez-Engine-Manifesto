@@ -174,3 +174,22 @@ By breaking data into hierarchical compressed fragments ("boxes within boxes") a
 ## 📄 License
 
 Open-source for educational and research testing. Community baseline, not an official DeepSeek product.
+
+## 📁 File Status (Measured vs Open Research)
+
+| File | Status | What it is |
+|---|---|---|
+| `final_test.html` | **Measured** | Offline final test: logic, compression, math 1000×1000, graphics, micro-load, memory guard. 13/13 PASS on Infinix HOT 60i. |
+| `bench_offline.html` | **Measured** | Offline benchmark: compression, Gaussian 1000/2000, Canvas2D vs WebGL. |
+| `Benchmark.py` | Testable / early | Reproducible Python context compression benchmark. |
+| `poc.py` | Testable / early | Python PoC: LineState, Core, Butterfly, Event Horizon, Closed Gateway. |
+| `core_poc.cpp` | Conceptual | C++ PoC draft (Core, LineState). |
+| `benchmark.py` | Early | Earlier Python benchmark version. |
+| `Benchmark_Transmission.py` | Early | Transmission benchmark PoC. |
+| `transmission.py` | Open Research | Manifest-compressed transmission concept. |
+| `GPU_Manifest.py` | Open Research | GPU / narrow bus concept. |
+| `Acoustic_Manifest.py` | Open Research | Adaptive acoustic waveguides concept. |
+| `bio_memory.py` | Open Research | Bio-inspired memory / Memory Palace concept. |
+| `README.md` | — | Separates measured results from projections. |
+
+> Old files are kept for history and reproducibility. They are not deleted. Open Research files are conceptual and not measured.
